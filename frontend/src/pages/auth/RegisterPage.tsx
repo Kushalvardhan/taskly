@@ -1,3 +1,4 @@
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -14,6 +15,7 @@ import { PASSWORD_HINT, registerSchema, type RegisterFormValues } from './authSc
 
 export default function RegisterPage() {
   const navigate = useNavigate()
+  useDocumentTitle('Create account')
 
   const {
     register,

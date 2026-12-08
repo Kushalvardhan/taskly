@@ -3,8 +3,11 @@ package com.taskly.backend.project;
 import com.taskly.backend.access.OrgAccessService;
 import com.taskly.backend.access.ProjectAccessService;
 import com.taskly.backend.access.UserAccessService;
+import com.taskly.backend.exception.BadRequestException;
 import com.taskly.backend.exception.ResourceNotFoundException;
 import com.taskly.backend.organisation.Organisation;
+import com.taskly.backend.organisation.OrganisationRole;
+import com.taskly.backend.task.TaskService;
 import com.taskly.backend.project.dto.*;
 import com.taskly.backend.user.TasklyUser;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +28,7 @@ public class ProjectService {
     private final ProjectAccessService projectAccessService;
     private final UserAccessService userAccessService;
     private final OrgAccessService orgAccessService;
+    private final TaskService taskService;
 
     @Transactional(readOnly = true)
     public List<ProjectListDto> getAllProjects(String email) {
@@ -175,5 +179,37 @@ public class ProjectService {
                 userId,
                 requestedRole
         );
+    }
+
+    /**
+     * Leaves a project. The organisation manager can't leave (they couldn't
+     * rejoin, since joining is employee-only), and neither can the last
+     * project manager. The user's assignments in the project are removed.
+     */
+    @Transactional
+    public void leaveProject(String email, Long projectId) {
+        TasklyUser user = userAccessService.getUserByEmail(email);
+        projectAccessService.getProjectForUser(projectId, user);
+
+        ProjectMember membership =
+                projectAccessService.getProjectMembership(projectId, user.getId());
+
+        if (user.getOrganisationRole() == OrganisationRole.ORGANISATION_MANAGER) {
+            throw new BadRequestException(
+                    "The organisation manager can't leave projects"
+            );
+        }
+
+        if (membership.getProjectRole() == ProjectRole.PROJECT_MANAGER
+                && projectMemberRepository.countByProject_IdAndProjectRole(
+                        projectId, ProjectRole.PROJECT_MANAGER) <= 1) {
+            throw new BadRequestException(
+                    "You are the only project manager of this project. "
+                            + "Ask the organisation manager to promote someone else before leaving."
+            );
+        }
+
+        taskService.removeUserFromProjectTasks(user.getId(), List.of(projectId));
+        projectMemberRepository.delete(membership);
     }
 }

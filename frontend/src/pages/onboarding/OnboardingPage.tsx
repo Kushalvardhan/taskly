@@ -1,3 +1,4 @@
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useSearchParams } from 'react-router-dom'
 import { TabPanel, Tabs, type TabItem } from '@/components/common/Tabs'
 import { AuthLayout } from '@/components/layout/AuthLayout'
@@ -16,6 +17,7 @@ const TABS_ID = 'onboarding'
 
 export default function OnboardingPage() {
   const user = useCurrentUser()
+  useDocumentTitle('Set up your workspace')
   const { signOut } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
 

@@ -1,23 +1,24 @@
-import { ArrowLeft, Building2, CalendarDays, FolderX, Lock, Users, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { Link, NavLink, Outlet, useParams } from 'react-router-dom'
+import { ArrowLeft, Building2, CalendarDays, FolderX, Lock, LogOut, Users, type LucideIcon } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Link, Outlet, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { Alert } from '@/components/common/Alert'
 import { Button } from '@/components/common/Button'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
 import { Skeleton } from '@/components/common/Skeleton'
 import { ProjectRoleBadge } from '@/components/project/ProjectRoleBadge'
 import { useCurrentUser } from '@/hooks/useAuth'
-import { useJoinProject, useProject, useProjectMembers } from '@/hooks/useProjects'
+import { useJoinProject, useLeaveProject, useProject, useProjectMembers } from '@/hooks/useProjects'
 import { paths } from '@/routes/paths'
 import type { AppError } from '@/services/api/apiError'
 import { cn } from '@/utils/cn'
 import { formatDate, pluralize } from '@/utils/format'
-import { canJoinProject } from '@/utils/permissions'
-import { parseProjectId, type ProjectContextValue } from './projectContext'
+import { canJoinProject, checkLeaveProject, isOrganisationManager } from '@/utils/permissions'
+import { parseRouteId, type ProjectContextValue } from './projectContext'
 
 export default function ProjectLayout() {
   const { projectId: rawProjectId } = useParams()
-  const projectId = parseProjectId(rawProjectId)
+  const projectId = parseRouteId(rawProjectId)
 
   if (projectId === null) return <ProjectNotFound />
   // key: fully reset state when navigating between projects.
@@ -29,6 +30,11 @@ function ProjectLayoutContent({ projectId }: { projectId: number }) {
   const projectQuery = useProject(projectId)
   const membersQuery = useProjectMembers(projectId)
   const joinProject = useJoinProject()
+  const leaveProject = useLeaveProject()
+  const navigate = useNavigate()
+  const [confirmLeave, setConfirmLeave] = useState(false)
+  // "Tasks" stays active on the list and on individual task pages.
+  const onMembersTab = useMatch(paths.projectMembers(':projectId')) !== null
 
   if (projectQuery.isPending) return <ProjectHeaderSkeleton />
   if (projectQuery.isError) {
@@ -58,6 +64,28 @@ function ProjectLayoutContent({ projectId }: { projectId: number }) {
     >
       Join project
     </Button>
+  ) : null
+
+  // The organisation manager never sees "Leave"; the only project manager
+  // sees it disabled, with the reason.
+  const leaveCheck = checkLeaveProject(user, myRole, members)
+  const showLeave = membersLoaded && isMember && !isOrganisationManager(user)
+  const leaveButton = showLeave ? (
+    <div className="flex flex-col items-start gap-1.5 sm:items-end">
+      <Button
+        variant="secondary"
+        disabled={!leaveCheck.allowed}
+        onClick={() => {
+          leaveProject.reset()
+          setConfirmLeave(true)
+        }}
+        className="text-red-700 ring-red-200 hover:bg-red-50"
+      >
+        <LogOut className="size-4" aria-hidden />
+        Leave project
+      </Button>
+      {!leaveCheck.allowed && <p className="max-w-64 text-xs text-neutral-500 sm:text-right">{leaveCheck.reason}</p>}
+    </div>
   ) : null
 
   return (
@@ -90,16 +118,40 @@ function ProjectLayoutContent({ projectId }: { projectId: number }) {
               )}
             </dl>
           </div>
-          {joinButton && <div className="shrink-0">{joinButton}</div>}
+          {(joinButton || leaveButton) && <div className="shrink-0">{joinButton ?? leaveButton}</div>}
         </div>
       </div>
 
+      <ConfirmDialog
+        open={confirmLeave}
+        title={`Leave ${project.name}?`}
+        tone="danger"
+        confirmLabel="Leave project"
+        pending={leaveProject.isPending}
+        onCancel={() => setConfirmLeave(false)}
+        onConfirm={() =>
+          leaveProject.mutate(
+            { id: project.id, name: project.name },
+            { onSuccess: () => navigate(paths.projects, { replace: true }) },
+          )
+        }
+      >
+        <div className="space-y-3">
+          {leaveProject.error && <Alert variant="error">{leaveProject.error.message}</Alert>}
+          <ul className="list-disc space-y-1 pl-5">
+            <li>You will be removed from every task you are assigned to in this project.</li>
+            <li>Tasks you created stay, still showing you as their creator.</li>
+          </ul>
+          <p>You can join the project again later.</p>
+        </div>
+      </ConfirmDialog>
+
       <nav aria-label="Project sections" className="-mx-4 border-b border-neutral-200 px-4 sm:mx-0 sm:px-0">
         <ul className="-mb-px flex gap-6">
-          <ProjectTab to={paths.project(projectId)} end>
+          <ProjectTab to={paths.project(projectId)} active={!onMembersTab}>
             Tasks
           </ProjectTab>
-          <ProjectTab to={paths.projectMembers(projectId)}>
+          <ProjectTab to={paths.projectMembers(projectId)} active={onMembersTab}>
             Members
             {membersLoaded && (
               <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
@@ -133,24 +185,22 @@ function MetaItem({ icon: Icon, label, value }: { icon: LucideIcon; label: strin
   )
 }
 
-function ProjectTab({ to, end, children }: { to: string; end?: boolean; children: ReactNode }) {
+function ProjectTab({ to, active, children }: { to: string; active: boolean; children: ReactNode }) {
   return (
     <li>
-      <NavLink
+      <Link
         to={to}
-        end={end}
-        className={({ isActive }) =>
-          cn(
-            'inline-flex items-center border-b-2 px-1 pb-3 text-sm font-medium transition-colors',
-            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900',
-            isActive
-              ? 'border-neutral-900 text-neutral-900'
-              : 'border-transparent text-neutral-500 hover:border-neutral-300 hover:text-neutral-800',
-          )
-        }
+        aria-current={active ? 'page' : undefined}
+        className={cn(
+          'inline-flex items-center border-b-2 px-1 pb-3 text-sm font-medium transition-colors',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900',
+          active
+            ? 'border-neutral-900 text-neutral-900'
+            : 'border-transparent text-neutral-500 hover:border-neutral-300 hover:text-neutral-800',
+        )}
       >
         {children}
-      </NavLink>
+      </Link>
     </li>
   )
 }

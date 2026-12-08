@@ -57,6 +57,12 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    path: paths.organisation,
+                    lazy: async () => ({
+                      Component: (await import('@/pages/organisation/OrganisationPage')).default,
+                    }),
+                  },
+                  {
                     path: paths.project(':projectId'),
                     lazy: async () => ({
                       Component: (await import('@/pages/projects/ProjectLayout')).default,
@@ -72,6 +78,12 @@ export const router = createBrowserRouter([
                         path: 'members',
                         lazy: async () => ({
                           Component: (await import('@/pages/projects/ProjectMembersPage')).default,
+                        }),
+                      },
+                      {
+                        path: 'tasks/:taskId',
+                        lazy: async () => ({
+                          Component: (await import('@/pages/tasks/TaskDetailPage')).default,
                         }),
                       },
                     ],

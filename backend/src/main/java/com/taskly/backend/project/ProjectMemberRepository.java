@@ -71,4 +71,12 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, Lo
             Long projectId,
             Long userId
     );
+
+    /** All of a user's memberships within one organisation (used when they leave it). */
+    List<ProjectMember> findByUser_IdAndProject_Organisation_Id(
+            Long userId,
+            Long organisationId
+    );
+
+    long countByProject_IdAndProjectRole(Long projectId, ProjectRole projectRole);
 }

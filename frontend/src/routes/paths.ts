@@ -7,6 +7,7 @@ export const paths = {
   projects: '/projects',
   project: (projectId: number | string) => `/projects/${projectId}`,
   projectMembers: (projectId: number | string) => `/projects/${projectId}/members`,
+  organisation: '/organisation',
   task: (projectId: number | string, taskId: number | string) =>
     `/projects/${projectId}/tasks/${taskId}`,
 } as const

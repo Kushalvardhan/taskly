@@ -348,4 +348,36 @@ public class TaskController {
 
         return ResponseEntity.ok(response);
     }
+
+    @PostMapping("/{projectId}/task/{taskId}/cancel")
+    public ResponseEntity<ApiResponse<TaskStatusDto>> cancelTask(
+            @PathVariable Long projectId,
+            @PathVariable Long taskId,
+            Authentication authentication
+    ) {
+        TaskStatusDto data = taskService.cancelTask(authentication.getName(), projectId, taskId);
+
+        return ResponseEntity.ok(new ApiResponse<>(
+                "Task cancelled",
+                HttpStatus.OK.value(),
+                Instant.now(),
+                data
+        ));
+    }
+
+    @PostMapping("/{projectId}/task/{taskId}/reopen")
+    public ResponseEntity<ApiResponse<TaskStatusDto>> reopenTask(
+            @PathVariable Long projectId,
+            @PathVariable Long taskId,
+            Authentication authentication
+    ) {
+        TaskStatusDto data = taskService.reopenTask(authentication.getName(), projectId, taskId);
+
+        return ResponseEntity.ok(new ApiResponse<>(
+                "Task reopened",
+                HttpStatus.OK.value(),
+                Instant.now(),
+                data
+        ));
+    }
 }

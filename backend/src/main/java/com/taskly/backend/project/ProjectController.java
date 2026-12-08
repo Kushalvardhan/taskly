@@ -179,4 +179,19 @@ public class ProjectController {
 
         return ResponseEntity.ok(response);
     }
+
+    @PostMapping("/{projectId}/leave")
+    public ResponseEntity<ApiResponse<Void>> leaveProject(
+            Authentication authentication,
+            @PathVariable Long projectId
+    ) {
+        projectService.leaveProject(authentication.getName(), projectId);
+
+        return ResponseEntity.ok(new ApiResponse<>(
+                "You have left the project",
+                HttpStatus.OK.value(),
+                Instant.now(),
+                null
+        ));
+    }
 }

@@ -12,6 +12,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/organisation")
@@ -65,5 +66,41 @@ public class OrgController {
                 );
 
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<OrganisationDetailsDto>> getOrganisation(
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(new ApiResponse<>(
+                "Organisation retrieved successfully",
+                HttpStatus.OK.value(),
+                Instant.now(),
+                orgService.getOrganisation(authentication.getName())
+        ));
+    }
+
+    @GetMapping("/members")
+    public ResponseEntity<ApiResponse<List<OrganisationMemberDto>>> getMembers(
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(new ApiResponse<>(
+                "Organisation members retrieved successfully",
+                HttpStatus.OK.value(),
+                Instant.now(),
+                orgService.getMembers(authentication.getName())
+        ));
+    }
+
+    @PostMapping("/leave")
+    public ResponseEntity<ApiResponse<LeaveOrgResponseDto>> leaveOrganisation(
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(new ApiResponse<>(
+                "You have left the organisation",
+                HttpStatus.OK.value(),
+                Instant.now(),
+                orgService.leaveOrganisation(authentication.getName())
+        ));
     }
 }

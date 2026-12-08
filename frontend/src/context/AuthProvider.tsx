@@ -11,7 +11,7 @@ import {
   type StoredAuth,
 } from '@/services/auth/authStorage'
 import type { LoginResponse } from '@/types/auth'
-import type { OrganisationAuthData } from '@/types/organisation'
+import type { LeaveOrganisationResponse, OrganisationAuthData } from '@/types/organisation'
 import { getTokenExpiry, isTokenExpired } from '@/utils/jwt'
 import { AuthContext, type AuthContextValue, type SignOutOptions } from './authContext'
 
@@ -74,6 +74,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [auth, persist, queryClient],
   )
 
+  const leaveOrganisation = useCallback(
+    (data: LeaveOrganisationResponse) => {
+      if (!auth) return
+      persist({
+        token: data.jwtToken,
+        organisation: null,
+        user: { ...auth.user, organisationId: null, organisationRole: null },
+      })
+      // Everything cached belonged to the old organisation.
+      queryClient.clear()
+    },
+    [auth, persist, queryClient],
+  )
+
   const signOut = useCallback(
     (options?: SignOutOptions) => {
       navigate(options?.expired ? `${paths.login}?expired=1` : paths.login, { replace: true })
@@ -119,9 +133,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: auth !== null,
       signIn,
       applyOrganisation,
+      leaveOrganisation,
       signOut,
     }),
-    [auth, signIn, applyOrganisation, signOut],
+    [auth, signIn, applyOrganisation, leaveOrganisation, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

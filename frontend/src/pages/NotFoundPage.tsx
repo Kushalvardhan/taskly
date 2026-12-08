@@ -1,7 +1,9 @@
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 export default function NotFoundPage() {
+  useDocumentTitle('Page not found')
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 text-center">
       <p className="text-sm font-semibold text-neutral-900">404</p>

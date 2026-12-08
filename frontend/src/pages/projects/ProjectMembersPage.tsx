@@ -1,3 +1,4 @@
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { Search, SearchX, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Alert } from '@/components/common/Alert'
@@ -26,7 +27,8 @@ function sortMembers(members: ProjectMember[]): ProjectMember[] {
 
 export default function ProjectMembersPage() {
   const user = useCurrentUser()
-  const { projectId } = useProjectContext()
+  const { projectId, project } = useProjectContext()
+  useDocumentTitle(`Members · ${project.name}`)
   const membersQuery = useProjectMembers(projectId)
   const updateRole = useUpdateMemberRole(projectId)
   const [search, setSearch] = useState('')
