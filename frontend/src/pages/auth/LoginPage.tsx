@@ -1,3 +1,4 @@
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -19,6 +20,7 @@ interface LoginLocationState {
 
 export default function LoginPage() {
   const { signIn } = useAuth()
+  useDocumentTitle('Sign in')
   const location = useLocation()
   const [searchParams] = useSearchParams()
   const registeredEmail = (location.state as LoginLocationState | null)?.registeredEmail

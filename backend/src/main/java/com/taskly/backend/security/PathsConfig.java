@@ -48,8 +48,14 @@ public class PathsConfig {
     @Bean(name = "orgMemberPaths")
     public List<String> orgMemberPaths() {
         return List.of(
+                "/api/organisation",
+                "/api/organisation/members",
+                "/api/organisation/leave",
                 "/api/project",
                 "/api/project/*",
+                "/api/project/*/leave",
+                "/api/project/*/task/*/cancel",
+                "/api/project/*/task/*/reopen",
                 "/api/project/*/members",
                 "/api/project/*/task/create",
                 "/api/project/*/tasks/*/assignees/options",

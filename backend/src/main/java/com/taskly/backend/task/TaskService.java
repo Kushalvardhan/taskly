@@ -19,6 +19,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -173,6 +174,8 @@ public class TaskService {
                         projectId
                 );
 
+        verifyTaskNotCancelled(task);
+
         // Validate request
         if (assigneeIds == null || assigneeIds.isEmpty()) {
             throw new BadRequestException(
@@ -246,6 +249,11 @@ public class TaskService {
 
         taskAssigneeRepository.saveAll(taskAssignees);
 
+        // New TODO assignees change the task's progress, so recalculate the
+        // overall status (e.g. a COMPLETED task becomes IN_PROGRESS).
+        taskAssigneeRepository.flush();
+        updateOverallTaskStatus(task);
+
         // Fetch updated assignment options
         return projectMemberRepository.findTaskAssignmentOptions(
                 projectId,
@@ -280,6 +288,8 @@ public class TaskService {
                         projectId
                 );
 
+        verifyTaskNotCancelled(task);
+
         // Check for existing assignments
         boolean alreadyAssigned =
                 taskAssigneeRepository.existsByTask_IdAndAssignee_Id(
@@ -297,6 +307,10 @@ public class TaskService {
         TaskAssignee taskAssignee = new TaskAssignee(task, currentUser);
 
         TaskAssignee assignee = taskAssigneeRepository.save(taskAssignee);
+
+        // Recalculate the overall status with the new assignee included.
+        taskAssigneeRepository.flush();
+        updateOverallTaskStatus(task);
 
         return new TaskSelfAssignmentDto(
                 assignee.getId(),
@@ -667,13 +681,42 @@ public class TaskService {
         }
 
 
+        // Priority and status are stored as text, so a plain sort would be
+        // alphabetical (CRITICAL, HIGH, LOW, MEDIUM). Sort by their logical
+        // rank instead. These expressions are constants, never user input.
+        // (Wrapped in parentheses so Spring Data does not prefix them with
+        // the query alias.)
+        Sort primarySort = switch (sortProperty) {
+            case "priority" -> JpaSort.unsafe(direction, PRIORITY_RANK);
+            case "status" -> JpaSort.unsafe(direction, STATUS_RANK);
+            default -> Sort.by(direction, sortProperty);
+        };
+
         // Add task ID as a secondary sort field.
         // This makes pagination more deterministic
         // when multiple tasks have the same sort value.
 
-        return Sort.by(direction, sortProperty)
+        return primarySort
                 .and(Sort.by(Sort.Direction.DESC, "id"));
     }
+
+    /** LOW (1) < MEDIUM (2) < HIGH (3) < CRITICAL (4). Uses the query alias "t". */
+    private static final String PRIORITY_RANK = """
+            (CASE t.priority
+                WHEN com.taskly.backend.task.enums.TaskPriority.LOW THEN 1
+                WHEN com.taskly.backend.task.enums.TaskPriority.MEDIUM THEN 2
+                WHEN com.taskly.backend.task.enums.TaskPriority.HIGH THEN 3
+                WHEN com.taskly.backend.task.enums.TaskPriority.CRITICAL THEN 4
+            END)""";
+
+    /** Workflow order: TODO (1) < IN_PROGRESS (2) < COMPLETED (3) < CANCELLED (4). */
+    private static final String STATUS_RANK = """
+            (CASE t.status
+                WHEN com.taskly.backend.task.enums.TaskStatus.TODO THEN 1
+                WHEN com.taskly.backend.task.enums.TaskStatus.IN_PROGRESS THEN 2
+                WHEN com.taskly.backend.task.enums.TaskStatus.COMPLETED THEN 3
+                WHEN com.taskly.backend.task.enums.TaskStatus.CANCELLED THEN 4
+            END)""";
 
     @Transactional(readOnly = true)
     public TaskDetailsResponseDto getTaskDetails(
@@ -937,6 +980,8 @@ public class TaskService {
         );
 
 
+        verifyTaskNotCancelled(task);
+
         // 4. Validate requested assignment status
         TaskStatus newStatus = request.status();
 
@@ -1139,5 +1184,101 @@ public class TaskService {
 
         // 8. Recalculate overall task status
         updateOverallTaskStatus(task);
+    }
+
+    // ======================================================
+    // CANCEL / REOPEN
+    // ======================================================
+
+    /** Cancels a task. Allowed for project managers and the task's creator. */
+    @Transactional
+    public TaskStatusDto cancelTask(String email, Long projectId, Long taskId) {
+        Task task = getTaskForStatusChange(email, projectId, taskId);
+
+        if (task.getStatus() == TaskStatus.CANCELLED) {
+            throw new BadRequestException("This task is already cancelled");
+        }
+
+        task.setStatus(TaskStatus.CANCELLED);
+        return new TaskStatusDto(task.getId(), task.getStatus());
+    }
+
+    /**
+     * Reopens a cancelled task. Its status is recalculated from the
+     * assignees' progress (TODO if nobody is assigned).
+     */
+    @Transactional
+    public TaskStatusDto reopenTask(String email, Long projectId, Long taskId) {
+        Task task = getTaskForStatusChange(email, projectId, taskId);
+
+        if (task.getStatus() != TaskStatus.CANCELLED) {
+            throw new BadRequestException("Only cancelled tasks can be reopened");
+        }
+
+        // updateOverallTaskStatus skips cancelled tasks, so clear it first.
+        task.setStatus(TaskStatus.TODO);
+        updateOverallTaskStatus(task);
+        return new TaskStatusDto(task.getId(), task.getStatus());
+    }
+
+    /** Same rule as editing: project manager or the task's creator. */
+    private Task getTaskForStatusChange(String email, Long projectId, Long taskId) {
+        TasklyUser currentUser = userAccessService.getUserByEmail(email);
+        projectAccessService.getProjectForUser(projectId, currentUser);
+
+        ProjectMember membership =
+                projectAccessService.getProjectMembership(projectId, currentUser.getId());
+
+        Task task = taskAccessService.getTaskByIdAndProjectId(taskId, projectId);
+
+        boolean isProjectManager = membership.getProjectRole() == ProjectRole.PROJECT_MANAGER;
+        boolean isTaskCreator = task.getCreator().getId().equals(currentUser.getId());
+
+        if (!isProjectManager && !isTaskCreator) {
+            throw new AccessDeniedException(
+                    "Only Project Managers and task creators can cancel or reopen a task"
+            );
+        }
+        return task;
+    }
+
+    /** Cancelled tasks accept no new assignments or status updates until reopened. */
+    private void verifyTaskNotCancelled(Task task) {
+        if (task.getStatus() == TaskStatus.CANCELLED) {
+            throw new BadRequestException(
+                    "This task is cancelled. Reopen it before making changes."
+            );
+        }
+    }
+
+    // ======================================================
+    // CLEANUP WHEN A USER LEAVES
+    // ======================================================
+
+    /**
+     * Removes a user's assignments from every task in the given projects and
+     * recalculates each affected task's overall status. Used when someone
+     * leaves a project or the organisation. Tasks they created are kept.
+     */
+    @Transactional
+    public void removeUserFromProjectTasks(Long userId, Collection<Long> projectIds) {
+        if (projectIds.isEmpty()) {
+            return;
+        }
+
+        List<TaskAssignee> assignments =
+                taskAssigneeRepository.findByAssignee_IdAndTask_Project_IdIn(userId, projectIds);
+        if (assignments.isEmpty()) {
+            return;
+        }
+
+        Set<Task> affectedTasks = assignments.stream()
+                .map(TaskAssignee::getTask)
+                .collect(Collectors.toSet());
+
+        taskAssigneeRepository.deleteAll(assignments);
+        taskAssigneeRepository.flush();
+
+        affectedTasks.forEach(this::updateOverallTaskStatus);
     }
 }

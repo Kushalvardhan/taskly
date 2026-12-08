@@ -1,3 +1,4 @@
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { FolderKanban, FolderPlus, Plus, Search, SearchX } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -10,7 +11,8 @@ import { SegmentedControl } from '@/components/common/SegmentedControl'
 import { Skeleton } from '@/components/common/Skeleton'
 import { CreateProjectModal } from '@/components/project/CreateProjectModal'
 import { ProjectCard } from '@/components/project/ProjectCard'
-import { useAuth, useCurrentUser } from '@/hooks/useAuth'
+import { useCurrentUser } from '@/hooks/useAuth'
+import { useOrganisation } from '@/hooks/useOrganisation'
 import { useJoinProject, useProjects } from '@/hooks/useProjects'
 import type { ProjectSummary } from '@/types/project'
 import { canCreateProject, canJoinProject, isOrganisationManager } from '@/utils/permissions'
@@ -38,7 +40,9 @@ function filterProjects(projects: ProjectSummary[], filter: Filter, search: stri
 
 export default function ProjectsPage() {
   const user = useCurrentUser()
-  const { organisation } = useAuth()
+  useDocumentTitle('Projects')
+  // From the API, so the name is known even right after a fresh login.
+  const organisation = useOrganisation().data
   const [searchParams, setSearchParams] = useSearchParams()
   const [createOpen, setCreateOpen] = useState(false)
 

@@ -36,3 +36,28 @@ export interface CreateOrganisationRequest {
 export interface JoinOrganisationRequest {
   organisationCode: string
 }
+
+/** OrganisationDetailsDto – GET /organisation */
+export interface OrganisationDetails {
+  id: number
+  name: string
+  code: string
+  createdById: number
+  createdByName: string
+  memberCount: number
+  createdAt: IsoDateString
+}
+
+/** OrganisationMemberDto – GET /organisation/members */
+export interface OrganisationMember {
+  userId: number
+  name: string
+  email: string
+  organisationRole: OrganisationRole
+}
+
+/** LeaveOrgResponseDto – POST /organisation/leave; carries a NEW role-less token. */
+export interface LeaveOrganisationResponse {
+  user: Omit<OrganisationUser, 'organisationRole'> & { organisationRole: null }
+  jwtToken: string
+}

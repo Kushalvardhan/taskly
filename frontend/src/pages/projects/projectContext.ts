@@ -18,8 +18,8 @@ export function useProjectContext(): ProjectContextValue {
   return useOutletContext<ProjectContextValue>()
 }
 
-/** Route params are strings; accept only positive integer ids. */
-export function parseProjectId(value: string | undefined): number | null {
+/** Route params are strings; accept only positive integer ids (projects, tasks). */
+export function parseRouteId(value: string | undefined): number | null {
   if (!value || !/^\d+$/.test(value)) return null
   const id = Number(value)
   return Number.isSafeInteger(id) && id > 0 ? id : null

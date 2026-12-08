@@ -117,4 +117,10 @@ public interface TaskAssigneeRepository extends JpaRepository<TaskAssignee, Long
 
     boolean existsByTask_Id(Long taskId);
 
+    /** A user's assignments across the given projects (used when they leave). */
+    List<TaskAssignee> findByAssignee_IdAndTask_Project_IdIn(
+            Long assigneeId,
+            Collection<Long> projectIds
+    );
+
 }

@@ -31,6 +31,11 @@ export const projectApi = {
     return unwrap(axiosInstance.post<ApiResponse<ProjectMembership>>(`/project/${projectId}/join`))
   },
 
+  /** Leaves the project; the caller's task assignments in it are removed. */
+  async leave(projectId: number): Promise<void> {
+    await axiosInstance.post(`/project/${projectId}/leave`)
+  },
+
   members(projectId: number): Promise<ProjectMember[]> {
     return unwrap(axiosInstance.get<ApiResponse<ProjectMember[]>>(`/project/${projectId}/members`))
   },

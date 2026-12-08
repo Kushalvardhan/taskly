@@ -1,6 +1,6 @@
 import { createContext } from 'react'
 import type { LoginResponse, User } from '@/types/auth'
-import type { Organisation, OrganisationAuthData } from '@/types/organisation'
+import type { LeaveOrganisationResponse, Organisation, OrganisationAuthData } from '@/types/organisation'
 
 export interface SignOutOptions {
   /** Show the "session expired" notice on the login page. */
@@ -16,6 +16,8 @@ export interface AuthContextValue {
   signIn: (response: LoginResponse) => void
   /** Swaps in the new token + role returned by organisation register/join. */
   applyOrganisation: (data: OrganisationAuthData) => void
+  /** Swaps in the role-less token returned by POST /organisation/leave. */
+  leaveOrganisation: (data: LeaveOrganisationResponse) => void
   signOut: (options?: SignOutOptions) => void
 }
 

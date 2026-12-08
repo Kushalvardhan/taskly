@@ -85,3 +85,15 @@ export function useJoinProject() {
     },
   })
 }
+
+/** Leave a project. Callers navigate away on success; caches are refreshed. */
+export function useLeaveProject() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (project: { id: number; name: string }) => projectApi.leave(project.id),
+    onSuccess: (_result, project) => {
+      toast.success(`You left "${project.name}"`)
+      return queryClient.invalidateQueries({ queryKey: queryKeys.projects.all })
+    },
+  })
+}

@@ -149,3 +149,9 @@ export interface AssignmentStatusUpdate {
   status: TaskStatus
   updatedAt: IsoDateString | null
 }
+
+/** TaskStatusDto – returned by cancel/reopen. */
+export interface TaskStatusChange {
+  taskId: number
+  status: TaskStatus
+}
